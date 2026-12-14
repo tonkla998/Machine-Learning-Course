@@ -1,0 +1,6 @@
+# ไฟล์ข้อมูลใหญ่เกิน 100 MB อัปขึ้น GitHub ไม่ได้ ให้โหลดจาก Kaggle เอง
+household_power_consumption.txt
+*.zip
+
+# ไฟล์สำรองอัตโนมัติของ Jupyter
+.ipynb_checkpoints/

@@ -1,49 +1,36 @@
-# ===== นำเข้าเครื่องมือที่ต้องใช้ =====
-import pandas as pd                      # pandas = จัดการข้อมูลแบบตาราง
-import matplotlib.pyplot as plt          # matplotlib = วาดกราฟ/รูป
-from sklearn.tree import DecisionTreeClassifier, plot_tree  # ตัวสร้างต้นไม้ + ตัววาดต้นไม้
-from sklearn.metrics import accuracy_score                  # ตัวคำนวณว่าทายถูกกี่ %
+# ===== นำเข้าเครื่องมือ =====
+import pandas as pd                                    # pandas = จัดการข้อมูลแบบตาราง
+from sklearn.model_selection import train_test_split  # ตัวช่วยแบ่งข้อมูลเป็นชุดเทรน/ทดสอบ
 
-# ===== 1) อ่านข้อมูลที่แบ่งไว้แล้วจาก preprocess.py =====
-train = pd.read_csv("data/train_split.csv")   # ชุดเทรน 1600 เครื่อง (ไว้ให้โมเดลเรียน)
-test = pd.read_csv("data/test_split.csv")     # ชุดทดสอบ 400 เครื่อง (ไว้วัดผล)
+# ===== 1) อ่านข้อมูล =====
+df = pd.read_csv("data/train.csv")       # อ่านข้อมูลมือถือ 2000 เครื่อง
 
-# แยกโจทย์ (X) กับคำตอบ (y)
-X_train = train.drop(columns=["price_range"])  # X = สเปก 20 คอลัมน์ (ตัดคอลัมน์คำตอบออก)
-y_train = train["price_range"]                 # y = คำตอบ กลุ่มราคา 0-3
-X_test = test.drop(columns=["price_range"])    # ทำแบบเดียวกันกับชุดทดสอบ
-y_test = test["price_range"]
+# ===== 2) แยกโจทย์ (X) กับคำตอบ (y) =====
+X = df.drop(columns=["price_range"])     # X = สเปก 20 คอลัมน์ (ตัดคอลัมน์คำตอบออก)
+y = df["price_range"]                    # y = คำตอบ กลุ่มราคา 0-3
 
-# ===== 2) สร้างต้นไม้ แล้วให้เรียนรู้ =====
-model = DecisionTreeClassifier(random_state=42)  # สร้างต้นไม้เปล่า ๆ ใช้ค่าเริ่มต้นทั้งหมด
-model.fit(X_train, y_train)                      # fit = เรียนรู้: ดูสเปก + คำตอบ แล้วสร้างคำถามแบ่งข้อมูล
+# หมายเหตุ: ไม่ต้องปรับมาตราส่วน (scaling) เพราะ Decision Tree แค่ถามว่า
+# "ค่า > เท่านี้ไหม" ไม่สนว่าแต่ละคอลัมน์มีหน่วยใหญ่หรือเล็ก
 
-# ===== 3) ให้ทาย แล้ววัดความแม่น =====
-train_pred = model.predict(X_train)   # ให้ทายชุดเทรน (ข้อที่เคยเห็นแล้ว)
-test_pred = model.predict(X_test)     # ให้ทายชุดทดสอบ (ข้อที่ไม่เคยเห็น)
+# ===== 3) แบ่งข้อมูล 80% เทรน / 20% ทดสอบ =====
+# ได้ออกมา 4 ก้อน เรียงตามลำดับนี้เสมอ: X เทรน, X ทดสอบ, y เทรน, y ทดสอบ
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y,                # ข้อมูลที่จะแบ่ง
+    test_size=0.2,       # ชุดทดสอบ 20% = 400 เครื่อง (ที่เหลือ 1600 เป็นชุดเทรน)
+    stratify=y,          # ให้ทุกกลุ่มราคามีสัดส่วนเท่าเดิม (ชุดทดสอบได้กลุ่มละ 100)
+    random_state=42      # สุ่มแบบเดิมทุกครั้งที่รัน ผลจะได้ไม่เปลี่ยน
+)
 
-train_acc = accuracy_score(y_train, train_pred)  # เทียบคำตอบจริงกับที่ทาย → ได้สัดส่วนที่ถูก
-test_acc = accuracy_score(y_test, test_pred)
+# ===== 4) เช็กผลการแบ่ง =====
+print("ชุดเทรน:", X_train.shape)         # ควรได้ (1600, 20)
+print("ชุดทดสอบ:", X_test.shape)         # ควรได้ (400, 20)
+print("จำนวนแต่ละกลุ่มในชุดทดสอบ:")
+print(y_test.value_counts())             # ควรได้กลุ่มละ 100
 
-print("Train accuracy:", round(train_acc, 3))  # round(..., 3) = ปัดทศนิยม 3 ตำแหน่ง
-print("Test accuracy :", round(test_acc, 3))   # ถ้า train สูงกว่า test มาก = overfit
-
-# ===== 4) ดูขนาดของต้นไม้ =====
-print("ความลึก:", model.get_depth())       # ต้นไม้มีกี่ชั้น (ถามต่อกันลึกสุดกี่คำถาม)
-print("จำนวนใบ:", model.get_n_leaves())    # มีปลายทาง (คำตอบ) ทั้งหมดกี่จุด
-
-# ===== 5) ดูว่าต้นไม้ใช้สเปกตัวไหนมากที่สุด =====
-importance = pd.Series(model.feature_importances_,  # ค่าความสำคัญของแต่ละคอลัมน์ (รวมกัน = 1)
-                       index=X_train.columns)        # ใส่ชื่อคอลัมน์กำกับ
-print(importance.sort_values(ascending=False).head(5))  # เรียงจากมากไปน้อย แสดง 5 อันดับแรก
-
-# ===== 6) วาดรูปต้นไม้ =====
-plt.figure(figsize=(14, 6))          # กำหนดขนาดรูป (กว้าง 14, สูง 6)
-plot_tree(model,
-          max_depth=2,               # วาดแค่ 2 ชั้นบน (ทั้งต้นใหญ่เกินจะอ่านออก)
-          feature_names=X_train.columns,       # แสดงชื่อสเปกในกล่องคำถาม
-          class_names=["0", "1", "2", "3"],    # ชื่อกลุ่มราคา
-          filled=True,               # ระบายสีกล่องตามกลุ่มที่เป็นส่วนใหญ่
-          fontsize=9)                # ขนาดตัวอักษร
-plt.savefig("figures/tree_baseline.png")  # บันทึกรูปไว้ใส่ README
-plt.show()                                # แสดงรูปขึ้นมาบนจอ
+# ===== 5) บันทึกเป็นไฟล์ =====
+# pd.concat(..., axis=1) = เอา X กับ y มาต่อกันด้านข้าง (axis=1 = แนวคอลัมน์)
+# ให้กลับเป็นตารางเดียวที่มีทั้งสเปกและคำตอบ
+# index=False = ไม่บันทึกเลขแถวลงไฟล์ (ถ้าบันทึก จะได้คอลัมน์เกินมา 1 คอลัมน์)
+pd.concat([X_train, y_train], axis=1).to_csv("data/train_split.csv", index=False)
+pd.concat([X_test, y_test], axis=1).to_csv("data/test_split.csv", index=False)
+print("บันทึกไฟล์เรียบร้อย")             # ไฟล์ขั้นต่อไป (decision_tree.py) จะอ่านสองไฟล์นี้
